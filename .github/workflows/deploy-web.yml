@@ -1,0 +1,49 @@
+name: Deploy Web (PWA)
+
+# Menerbitkan versi web ke GitHub Pages. Gratis untuk repo public.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'src-tauri/resources/**'
+      - '.github/workflows/deploy-web.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Susun situs (web + template & glosarium bawaan aplikasi)
+        run: |
+          mkdir -p _site/resources
+          cp -r web/. _site/
+          cp -r src-tauri/resources/templates src-tauri/resources/glosarium _site/resources/
+          touch _site/.nojekyll
+          find _site -type f | sort
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Terbitkan
+        id: deployment
+        uses: actions/deploy-pages@v4
