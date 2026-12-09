@@ -1,15 +1,22 @@
 name: Build Android (Tauri)
 
-# Jalankan manual lewat tab Actions, atau otomatis saat push tag v*.
+# Hanya manual lewat tab Actions (hemat kredit).
+# Kalau mau otomatis saat tag, tambahkan kembali blok push/tags di bawah.
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
+  # push:
+  #   tags:
+  #     - 'v*'
+
+# Batalkan run lama kalau ada run baru, supaya kredit tidak terbuang.
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45   # pengaman: job macet tidak akan menghabiskan kredit
     steps:
       - name: Ambil kode
         uses: actions/checkout@v4
@@ -20,8 +27,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Siapkan Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Siapkan Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
 
       - name: Siapkan Android NDK
         id: ndk
@@ -36,24 +48,38 @@ jobs:
           echo "ANDROID_NDK_HOME=${{ steps.ndk.outputs.ndk-path }}" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=${{ steps.ndk.outputs.ndk-path }}" >> "$GITHUB_ENV"
 
+      # Hanya target aarch64 (HP Android modern) -> kompilasi jauh lebih cepat
       - name: Siapkan Rust + target Android
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android
 
       - name: Cache Rust
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: "src-tauri -> target"
 
-      - name: Pasang tauri-cli v2
-        run: cargo install tauri-cli --version "^2" --locked
+      # Pasang Tauri CLI lewat npm (hitungan detik),
+      # menggantikan "cargo install tauri-cli" yang compile 10+ menit.
+      - name: Pasang Tauri CLI v2
+        run: npm install -g @tauri-apps/cli@^2
 
+      - name: Pasang dependensi frontend (jika ada)
+        run: |
+          if [ -f package-lock.json ]; then npm ci
+          elif [ -f package.json ]; then npm install
+          else echo "Tidak ada package.json, dilewati"; fi
+
+      # Ikon sumber sebaiknya persegi & besar (idealnya 1024x1024).
       - name: Buat set ikon lengkap (termasuk Android)
-        run: cargo tauri icon src-tauri/icons/128x128.png
+        run: |
+          src=src-tauri/icons/icon.png
+          [ -f "$src" ] || src=src-tauri/icons/128x128.png
+          echo "Sumber ikon: $src"
+          tauri icon "$src"
 
       - name: Siapkan proyek Android
-        run: cargo tauri android init
+        run: tauri android init --ci
 
       - name: Tambah izin mikrofon (RECORD_AUDIO)
         run: |
@@ -64,11 +90,11 @@ jobs:
           echo "--- AndroidManifest.xml ---"; cat "$f"
 
       - name: Build APK (cloud-only, debug agar langsung bisa dipasang)
-        run: cargo tauri android build --apk --debug --target aarch64 -- --no-default-features
+        run: tauri android build --apk --debug --target aarch64 --ci -- --no-default-features
 
       - name: Unggah APK
         uses: actions/upload-artifact@v4
         with:
           name: notulen-pro-android
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: warn
+          if-no-files-found: error
