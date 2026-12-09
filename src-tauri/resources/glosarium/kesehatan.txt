@@ -1,0 +1,35 @@
+# Glosarium istilah KESEHATAN (satu istilah per baris). Tambahkan istilah Anda sendiri.
+# Dipakai untuk (1) membantu Whisper mengeja istilah, (2) mengoreksi salah dengar oleh AI notulen.
+pasien
+rawat inap
+rawat jalan
+instalasi gawat darurat
+IGD
+poliklinik
+puskesmas
+rekam medis
+diagnosis
+resep
+apotek
+obat generik
+dosis
+vaksin
+imunisasi
+rujukan
+BPJS
+kapitasi
+akreditasi
+puskesmas pembantu
+posyandu
+stunting
+gizi
+sanitasi
+epidemiologi
+surveilans
+PPE
+APD
+triase
+visite
+operasi
+tindakan
+rujukan balik

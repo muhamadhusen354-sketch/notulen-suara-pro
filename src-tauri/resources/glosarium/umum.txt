@@ -1,0 +1,16 @@
+# Glosarium istilah UMUM (satu istilah per baris). Tambahkan istilah Anda sendiri.
+# Dipakai untuk (1) membantu Whisper mengeja istilah, (2) mengoreksi salah dengar oleh AI notulen.
+rapat
+agenda
+notulen
+keputusan
+tindak lanjut
+action item
+PIC
+deadline
+laporan
+evaluasi
+sosialisasi
+koordinasi
+usulan
+kesepakatan

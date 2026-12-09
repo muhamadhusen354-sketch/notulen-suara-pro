@@ -1,0 +1,31 @@
+# Glosarium istilah BISNIS/KEUANGAN (satu istilah per baris). Tambahkan istilah Anda sendiri.
+# Dipakai untuk (1) membantu Whisper mengeja istilah, (2) mengoreksi salah dengar oleh AI notulen.
+target
+realisasi
+omzet
+revenue
+margin
+profit
+cash flow
+anggaran
+budgeting
+laporan keuangan
+neraca
+laba rugi
+ROI
+KPI
+SOP
+stakeholder
+vendor
+mitra
+kontrak
+purchase order
+invoice
+pajak
+PPN
+PPh
+audit
+forecast
+strategi
+market share
+campaign

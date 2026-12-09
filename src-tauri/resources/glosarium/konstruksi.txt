@@ -1,0 +1,81 @@
+# Glosarium istilah KONSTRUKSI/TEKNIK SIPIL (satu istilah per baris). Tambahkan istilah proyek Anda sendiri.
+# Dipakai untuk (1) membantu Whisper mengeja istilah, (2) mengoreksi salah dengar oleh AI notulen.
+bekisting
+penulangan
+bored pile
+sondir
+CPT
+SPT
+N-SPT
+borlog
+bore hole
+sheet pile
+secant pile
+diaphragm wall
+dewatering
+pile cap
+tie beam
+sloof
+kolom
+balok
+pelat lantai
+slump test
+mutu beton K-350
+fc'
+BJTS
+tulangan ulir
+PDA test
+PIT test
+loading test
+daya dukung tiang
+settlement
+penurunan
+konsolidasi
+tanah lunak
+PVD
+preloading
+geotekstil
+retaining wall
+galian
+stabilitas lereng
+tetrapod
+riprap
+revetment
+breakwater
+pemecah gelombang
+jetty
+dermaga
+trestle
+fender
+bollard
+tiang pancang
+pancang baja
+steel pipe pile
+caisson
+pasang surut
+HWS
+LWS
+MSL
+bathymetri
+topografi
+hidrooseanografi
+kapal tongkang
+crane barge
+IFR
+IFA
+IFC
+IFI
+MTO
+BOQ
+RFQ
+RFI
+SHK
+HSE
+TBT
+JSA
+PIC
+progress mingguan
+kurva S
+deviasi
+addendum
+variation order

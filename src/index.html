@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notulen Suara Pro</title><link rel="stylesheet" href="style.css"></head><body>
+<aside><div class="logo">◈ NOTULEN SUARA <small>PRO</small></div>
+<nav><button data-p="p1" class="on">🎙 Rekam / File</button><button data-p="p2">📝 Transkrip</button><button data-p="p3">📄 Notulen</button><button data-p="p5">🗂 Riwayat</button><button data-p="p4">⚙ Pengaturan</button></nav>
+<div class="pill" id="lic">…</div></aside>
+<main>
+<section class="pg on" id="p1"><h2>Rekam atau pilih file rapat</h2><p class="s">Suara rapat diubah menjadi teks Bahasa Indonesia.</p>
+<div class="card"><div class="drop" id="drop">Klik untuk memilih file, atau tarik file ke jendela ini<br><small>mp3 · m4a · mp4 · wav · flac · ogg · mkv</small></div>
+<div class="row" style="margin-top:14px"><button class="btn r" id="rm">● Rekam Mikrofon</button><button class="btn g" id="ro">🖥 Rekam Rapat Online (suara laptop + mic)</button><b id="tm" class="hide">00:00</b></div>
+<p class="s" style="margin:12px 0 0" id="src">Belum ada audio.</p></div>
+<div class="card"><label>Mesin transkripsi</label><div class="seg" id="eng"><button data-v="local">💻 Lokal (offline, data tidak keluar)</button><button data-v="cloud">☁ Cloud (cepat, perlu internet &amp; API key)</button></div></div>
+<div class="row"><button class="btn" id="go" style="flex:1;padding:14px">▶ Transkripsi Sekarang</button><button class="btn g hide" id="cx">Batal</button></div>
+<div class="card hide" id="jb" style="margin-top:16px"><div class="bar"><i id="pb"></i></div><p id="jm" style="margin:10px 0 0"></p></div></section>
+
+<section class="pg" id="p2"><h2>Transkrip</h2><p class="s">Periksa dan perbaiki nama, angka, atau istilah yang salah dengar.</p>
+<div class="card"><textarea id="tr" placeholder="Hasil transkrip muncul di sini…"></textarea><div class="row" style="margin-top:12px"><button class="btn g" id="dl">⬇ Simpan .txt</button><button class="btn" id="nx">Lanjut ke Notulen ▶</button></div></div></section>
+
+<section class="pg" id="p3"><h2>Notulen</h2><p class="s">Isi data rapat, lalu buat notulen otomatis (API) atau salin prompt ke chatbot Anda.</p>
+<div class="card"><div class="g2"><div><label>Judul Rapat</label><input id="m1"></div><div><label>Nomor</label><input id="m2"></div><div><label>Hari/Tanggal</label><input id="m3"></div><div><label>Waktu</label><input id="m4"></div><div><label>Tempat/Media</label><input id="m5"></div><div><label>Pemimpin Rapat</label><input id="m6"></div></div>
+<div style="margin-top:12px"><label>Agenda</label><input id="m7"></div><div style="margin-top:12px"><label>Peserta (Nama – Instansi/Peran)</label><textarea id="m8" style="min-height:70px"></textarea></div>
+<div class="row" style="margin-top:14px"><button class="btn" id="gn">✨ Buat Notulen Otomatis</button><button class="btn g" id="cp">📋 Salin Prompt (tanpa API)</button></div></div>
+<div class="card"><label>Hasil notulen (Markdown, bisa diedit)</label><textarea id="nt"></textarea><div class="row" style="margin-top:12px"><button class="btn" id="dd">⬇ Simpan .docx (Word)</button><button class="btn" id="dp">⬇ Simpan .pdf</button><button class="btn g" id="dm">⬇ Simpan .md</button><button class="btn g" id="sm">💾 Simpan ke Riwayat</button></div></div></section>
+
+<section class="pg" id="p5"><h2>Riwayat</h2><p class="s">Rapat yang pernah disimpan di komputer ini.</p><div class="card" id="hist"></div></section>
+
+<section class="pg" id="p4"><h2>Pengaturan</h2>
+<div class="card"><label>Lisensi</label><p class="s" id="ls" style="margin:0 0 8px"></p><div class="row"><input id="lk" placeholder="Tempel kode lisensi NSP1.…" style="flex:1"><button class="btn" id="la">Aktifkan</button></div></div>
+<div class="card"><label>Template / Bidang rapat</label><p class="s" style="margin:0 0 8px">Memilih bidang akan mengisi ulang Prompt notulen &amp; Glosarium di bawah dengan bawaan bidang tersebut. Setelah itu tetap bisa diedit.</p><select id="tpl"></select></div>
+<div class="card"><div class="g2"><div><label>Transkripsi cloud: penyedia</label><select id="sp"><option value="groq">Groq</option><option value="openai">OpenAI</option></select></div><div><label>Model transkripsi cloud</label><input id="sm2" placeholder="whisper-large-v3"></div>
+<div><label>Notulen AI: penyedia</label><select id="lp"><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openai">OpenAI</option></select></div><div><label>Model notulen AI</label><input id="lm" placeholder="gemini-flash-latest"></div></div>
+<p class="s" style="margin:14px 0 6px" id="khint">API key disimpan di Windows Credential Manager (bukan file teks). Kosongkan kotak = tidak diubah.</p>
+<div class="g2"><div><label>Key Groq <span id="k_groq"></span></label><input type="password" id="kg"></div><div><label>Key Gemini <span id="k_gemini"></span></label><input type="password" id="kgm"></div><div><label>Key OpenAI <span id="k_openai"></span></label><input type="password" id="ko"></div></div></div>
+<div class="card"><label>Model lokal (diunduh sekali)</label><div id="mods"></div></div>
+<div class="card"><label>Prompt notulen (instruksi untuk AI)</label><textarea id="pr" style="min-height:160px"></textarea></div>
+<div class="card"><label>Glosarium istilah (satu per baris)</label><textarea id="gl" style="min-height:160px"></textarea></div>
+<button class="btn" id="sv">Simpan Pengaturan</button></section>
+</main><div id="toast"></div><script src="app.js"></script></body></html>

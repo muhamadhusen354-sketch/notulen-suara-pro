@@ -1,0 +1,67 @@
+name: Build Windows (Tauri)
+
+# Jalankan otomatis saat push tag v*, atau manual lewat tombol "Run workflow" di tab Actions.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false          # supaya varian ringan tetap dibangun walau varian lengkap gagal
+      matrix:
+        include:
+          - variant: lengkap        # mesin lokal (whisper.cpp ter-compile masuk .exe)
+            extra: ""
+          - variant: ringan-cloud   # cloud saja, tanpa whisper.cpp (paling cepat & ringan)
+            extra: "-- --no-default-features"
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Siapkan Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+          key: ${{ matrix.variant }}
+
+      - name: Arahkan LIBCLANG (untuk bindgen whisper-rs)
+        shell: pwsh
+        run: |
+          $llvm = "C:\Program Files\LLVM\bin"
+          if (Test-Path $llvm) {
+            "LIBCLANG_PATH=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Append
+            Write-Host "LIBCLANG_PATH diatur ke $llvm"
+          } else {
+            Write-Host "LLVM tidak ditemukan di $llvm (mungkin sudah ada di PATH)."
+          }
+
+      - name: Verifikasi toolchain (catat ke log)
+        shell: pwsh
+        run: |
+          rustc -V
+          cargo -V
+          cmake --version
+          clang --version
+
+      - name: Pasang tauri-cli v2
+        run: cargo install tauri-cli --version "^2"
+
+      - name: Build (${{ matrix.variant }})
+        shell: pwsh
+        run: cargo tauri build ${{ matrix.extra }}
+
+      - name: Unggah hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: notulen-pro-${{ matrix.variant }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/notulen-pro.exe
+          if-no-files-found: warn

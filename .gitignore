@@ -1,0 +1,6 @@
+target/
+gen/
+tools/private.key
+*.part
+__pycache__/
+*.pyc

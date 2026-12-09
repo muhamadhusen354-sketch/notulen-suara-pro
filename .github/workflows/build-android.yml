@@ -1,0 +1,74 @@
+name: Build Android (Tauri)
+
+# Jalankan manual lewat tab Actions, atau otomatis saat push tag v*.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Siapkan Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Siapkan Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Siapkan Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27
+          add-to-path: true
+
+      - name: Set variabel NDK
+        run: |
+          echo "NDK_HOME=${{ steps.ndk.outputs.ndk-path }}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${{ steps.ndk.outputs.ndk-path }}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=${{ steps.ndk.outputs.ndk-path }}" >> "$GITHUB_ENV"
+
+      - name: Siapkan Rust + target Android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Pasang tauri-cli v2
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Buat set ikon lengkap (termasuk Android)
+        run: cargo tauri icon src-tauri/icons/128x128.png
+
+      - name: Siapkan proyek Android
+        run: cargo tauri android init
+
+      - name: Tambah izin mikrofon (RECORD_AUDIO)
+        run: |
+          f=src-tauri/gen/android/app/src/main/AndroidManifest.xml
+          if ! grep -q 'android.permission.RECORD_AUDIO' "$f"; then
+            sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>#' "$f"
+          fi
+          echo "--- AndroidManifest.xml ---"; cat "$f"
+
+      - name: Build APK (cloud-only, debug agar langsung bisa dipasang)
+        run: cargo tauri android build --apk --debug --target aarch64 -- --no-default-features
+
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: notulen-pro-android
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn

@@ -1,0 +1,31 @@
+# Glosarium istilah PENDIDIKAN (satu istilah per baris). Tambahkan istilah Anda sendiri.
+# Dipakai untuk (1) membantu Whisper mengeja istilah, (2) mengoreksi salah dengar oleh AI notulen.
+kurikulum
+silabus
+RPP
+modul ajar
+asesmen
+evaluasi belajar
+ujian
+UTS
+UAS
+KKM
+remidial
+akreditasi
+siswa
+mahasiswa
+guru
+dosen
+wali kelas
+kepala sekolah
+yayasan
+dinas pendidikan
+ekstrakurikuler
+PKKMB
+KKN
+skripsi
+semester
+tahun ajaran
+beasiswa
+UKT
+BOS
