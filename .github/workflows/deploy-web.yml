@@ -4,9 +4,9 @@ name: Deploy Web (PWA)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [master]
     paths:
-      - 'web/**'
+      - 'paket-web/web/**'
       - 'src-tauri/resources/**'
       - '.github/workflows/deploy-web.yml'
 
@@ -33,7 +33,7 @@ jobs:
       - name: Susun situs (web + template & glosarium bawaan aplikasi)
         run: |
           mkdir -p _site/resources
-          cp -r web/. _site/
+          cp -r paket-web/web/. _site/
           cp -r src-tauri/resources/templates src-tauri/resources/glosarium _site/resources/
           touch _site/.nojekyll
           find _site -type f | sort
