@@ -20,6 +20,137 @@ async function refreshLic() {
 $('la').onclick = async () => { try { await inv('activate_license', { key: $('lk').value }); $('lk').value = ''; toast('Lisensi aktif. Terima kasih!'); } catch (e) { err(e); } refreshLic(); };
 
 // ---- audio
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let liveRec = null;
+let liveActive = false;
+let liveLines = [];
+
+function initLiveRecognition() {
+  if (!SpeechRecognition) return null;
+  const r = new SpeechRecognition();
+  r.lang = 'id-ID';
+  r.continuous = true;
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+
+  r.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; ++i) {
+      const res = e.results[i];
+      const txt = res[0].transcript.trim();
+      if (res.isFinal) {
+        if (txt) addLiveChat(txt);
+      } else {
+        interim += res[0].transcript;
+      }
+    }
+    updateLiveInterim(interim);
+  };
+
+  r.onerror = (e) => {
+    if (e.error === 'not-allowed') liveActive = false;
+  };
+
+  r.onend = () => {
+    if (liveActive && st.rec && !st.paused) {
+      try { r.start(); } catch (_) {}
+    }
+  };
+
+  return r;
+}
+
+function addLiveChat(text) {
+  const box = $('rt-box');
+  const emp = $('rt-empty');
+  if (emp) emp.remove();
+
+  liveLines.push(text);
+
+  const now = new Date();
+  const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
+
+  const msg = document.createElement('div');
+  msg.className = 'chat-msg';
+  msg.innerHTML = `
+    <div class="chat-avatar">🎙</div>
+    <div class="chat-bubble">
+      <span class="chat-time">${timeStr}</span>
+      ${esc(text)}
+    </div>
+  `;
+  const curInterim = $('rt-interim-wrap');
+  if (curInterim) {
+    box.insertBefore(msg, curInterim);
+  } else {
+    box.appendChild(msg);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateLiveInterim(interim) {
+  const box = $('rt-box');
+  if (!box) return;
+  let wrap = $('rt-interim-wrap');
+
+  if (!interim.trim()) {
+    if (wrap) wrap.remove();
+    return;
+  }
+
+  const emp = $('rt-empty');
+  if (emp) emp.remove();
+
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'rt-interim-wrap';
+    wrap.className = 'chat-msg';
+    wrap.innerHTML = `
+      <div class="chat-avatar" style="opacity:0.6">...</div>
+      <div class="chat-bubble interim">
+        <span class="chat-time">Sedang berbicara...</span>
+        <span id="rt-interim-txt"></span>
+      </div>
+    `;
+    box.appendChild(wrap);
+  }
+  const txtEl = $('rt-interim-txt');
+  if (txtEl) txtEl.textContent = interim;
+  box.scrollTop = box.scrollHeight;
+}
+
+function startLive() {
+  if (!$('rt-card')) return;
+  $('rt-card').classList.remove('hide');
+  if (!SpeechRecognition) {
+    $('rt-desc').textContent = 'Fitur transkrip realtime live chat optimal di Google Chrome atau Microsoft Edge.';
+    const emp = $('rt-empty');
+    if (emp) emp.textContent = 'Browser ini belum mendukung Web Speech Recognition. Audio tetap direkam dan dapat ditranskripsi setelah selesai.';
+    return;
+  }
+  liveActive = true;
+  if (!liveRec) liveRec = initLiveRecognition();
+  try { liveRec.start(); } catch (_) {}
+}
+
+function pauseLive() {
+  if (liveRec) { try { liveRec.stop(); } catch (_) {} }
+}
+
+function resumeLive() {
+  if (liveActive && liveRec) { try { liveRec.start(); } catch (_) {} }
+}
+
+function stopLive() {
+  liveActive = false;
+  if (liveRec) { try { liveRec.stop(); } catch (_) {} }
+  updateLiveInterim('');
+  const box = $('rt-box');
+  if (box && !box.children.length) {
+    box.innerHTML = '<div class="live-msg s" id="rt-empty" style="color:var(--mut);font-size:12.5px;font-style:italic">Rekaman selesai. Teks siap disalin atau dipakai.</div>';
+  }
+}
+
 const setAudio = (p) => {
   st.path = p;
   $('src').innerHTML = '✔ Siap: <b>' + esc(p.split(/[\\/]/).pop()) + '</b>';
@@ -30,6 +161,7 @@ T.webview.getCurrentWebview().onDragDropEvent(e => { if (e.payload.type === 'dro
 async function toggleRec(system) {
   if (st.rec) {
     clearInterval(st.timer); st.rec = null; st.paused = false;
+    stopLive();
     $('tm').classList.add('hide'); $('tm').classList.remove('blink');
     if ($('rp')) { $('rp').classList.add('hide'); $('rp').textContent = '⏸ Jeda'; $('rp').classList.remove('y'); $('rp').classList.add('g'); }
     $('rm').textContent = '● Rekam Mikrofon';
@@ -57,6 +189,7 @@ async function toggleRec(system) {
     $('rp').classList.remove('y');
     $('rp').classList.add('g');
   }
+  startLive();
   st.timer = setInterval(() => {
     if (st.paused) return;
     const cur = Math.floor((st.elapsed + (Date.now() - st.t0)) / 1000);
@@ -81,6 +214,35 @@ if ($('da')) {
     } catch (e) { err(e); }
   };
 }
+if ($('rt-to-tr')) {
+  $('rt-to-tr').onclick = () => {
+    const fullText = liveLines.join('\n');
+    if (!fullText.trim()) return alert('Belum ada teks transkrip live yang terdeteksi.');
+    $('tr').value = ($('tr').value ? $('tr').value + '\n\n' : '') + fullText;
+    toast('Teks live disalin ke Tab Transkrip');
+    show('p2');
+  };
+}
+if ($('rt-copy')) {
+  $('rt-copy').onclick = async () => {
+    const fullText = liveLines.join('\n');
+    if (!fullText.trim()) return alert('Belum ada teks transkrip live yang terdeteksi.');
+    try {
+      await navigator.clipboard.writeText(fullText);
+      toast('Teks berhasil disalin ke clipboard');
+    } catch (_) {
+      prompt('Salin teks transkrip live:', fullText);
+    }
+  };
+}
+if ($('rt-clear')) {
+  $('rt-clear').onclick = () => {
+    liveLines = [];
+    const box = $('rt-box');
+    if (box) box.innerHTML = '<div class="live-msg s" id="rt-empty" style="color:var(--mut);font-size:12.5px;font-style:italic">Riwayat live dibersihkan.</div>';
+    toast('Riwayat live dibersihkan');
+  };
+}
 if ($('rp')) {
   $('rp').onclick = async () => {
     if (!st.rec) return;
@@ -93,6 +255,7 @@ if ($('rp')) {
         $('rp').classList.remove('g');
         $('rp').classList.add('y');
         $('tm').classList.add('blink');
+        pauseLive();
         toast('Rekaman dijeda');
       } catch (e) { err(e); }
     } else {
@@ -104,7 +267,8 @@ if ($('rp')) {
         $('rp').classList.remove('y');
         $('rp').classList.add('g');
         $('tm').classList.remove('blink');
-        toast('Melanjutkan rekaman');
+        resumeLive();
+        toast('Rekaman dilanjutkan');
       } catch (e) { err(e); }
     }
   };
@@ -180,7 +344,7 @@ function applyAndroid() {
     $('ro').classList.remove('hide');                                  // di laptop / PC tombol tampil
   }
   if (!AND) return;
-  const lb = $('eng').querySelector('[data-v=local]'); if (lb) lb.classList.add('hide'); // mesin lokal tak disertakan
+  const engCard = $('eng') && $('eng').closest('.card'); if (engCard) engCard.classList.add('hide'); // sembunyikan kotak mesin transkripsi di versi web
   const ml = $('mods') && $('mods').closest('.card'); if (ml) ml.classList.add('hide');
   const kh = $('khint'); if (kh) kh.textContent = 'API key disimpan di browser perangkat ini (jangan dipakai di perangkat bersama). Kosongkan kotak = tidak diubah.';
 }

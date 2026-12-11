@@ -11,6 +11,22 @@
 <div class="card"><div class="drop" id="drop">Ketuk untuk memilih file audio (atau tarik file ke sini)<br><small>mp3 · m4a · mp4 · wav · flac · ogg · mkv</small></div>
 <div class="row" style="margin-top:14px;flex-wrap:wrap;gap:8px"><button class="btn r" id="rm">● Rekam Mikrofon</button><button class="btn g hide" id="rp">⏸ Jeda</button><button class="btn g" id="ro">🖥 Rekam Rapat Online (suara laptop + mic)</button><b id="tm" class="hide">00:00</b></div>
 <div class="row" style="margin-top:12px;align-items:center;justify-content:space-between"><p class="s" style="margin:0" id="src">Belum ada audio.</p><button class="btn g hide" id="da" style="padding:6px 14px;font-size:12.5px">⬇ Unduh Audio</button></div></div>
+<div class="card hide" id="rt-card" style="margin-top:14px">
+  <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+    <label style="margin:0;display:flex;align-items:center;gap:7px;font-size:13.5px">
+      <span class="live-dot"></span> <b>Transkrip Realtime (Live Chat)</b>
+    </label>
+    <div class="row" style="gap:6px">
+      <button class="btn g" id="rt-to-tr" style="padding:4px 10px;font-size:12px" title="Gunakan teks ini ke tab Transkrip">📝 Pakai ke Transkrip</button>
+      <button class="btn g" id="rt-copy" style="padding:4px 10px;font-size:12px">📋 Salin</button>
+      <button class="btn g" id="rt-clear" style="padding:4px 10px;font-size:12px">Bersihkan</button>
+    </div>
+  </div>
+  <p class="s" style="margin:0 0 10px;font-size:12px" id="rt-desc">Teks ucapan otomatis terdeteksi kata demi kata saat rapat berlangsung:</p>
+  <div id="rt-box" class="live-chat-box">
+    <div class="live-msg s" id="rt-empty" style="color:var(--mut);font-size:12.5px;font-style:italic">Mendengarkan ucapan... (bicara sekarang ke mikrofon/laptop)</div>
+  </div>
+</div>
 <div class="card"><label>Mesin transkripsi</label><div class="seg" id="eng"><button data-v="local">💻 Lokal (offline, data tidak keluar)</button><button data-v="cloud">☁ Cloud (cepat, perlu internet &amp; API key)</button></div></div>
 <div class="row"><button class="btn" id="go" style="flex:1;padding:14px">▶ Transkripsi Sekarang</button><button class="btn g hide" id="cx">Batal</button></div>
 <div class="card hide" id="jb" style="margin-top:16px"><div class="bar"><i id="pb"></i></div><p id="jm" style="margin:10px 0 0"></p></div></section>
