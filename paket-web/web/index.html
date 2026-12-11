@@ -10,13 +10,26 @@
 <section class="pg on" id="p1"><h2>Rekam atau pilih file rapat</h2><p class="s">Suara rapat diubah menjadi teks Bahasa Indonesia.</p>
 <div class="card"><div class="drop" id="drop">Ketuk untuk memilih file audio (atau tarik file ke sini)<br><small>mp3 · m4a · mp4 · wav · flac · ogg · mkv</small></div>
 <div class="row" style="margin-top:14px;flex-wrap:wrap;gap:8px"><button class="btn r" id="rm">● Rekam Mikrofon</button><button class="btn g hide" id="rp">⏸ Jeda</button><button class="btn g" id="ro">🖥 Rekam Rapat Online (suara laptop + mic)</button><b id="tm" class="hide">00:00</b></div>
-<div class="row" style="margin-top:12px;align-items:center;justify-content:space-between"><p class="s" style="margin:0" id="src">Belum ada audio.</p><button class="btn g hide" id="da" style="padding:6px 14px;font-size:12.5px">⬇ Unduh Audio</button></div></div>
-<div class="card hide" id="rt-card" style="margin-top:14px">
-  <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
-    <label style="margin:0;display:flex;align-items:center;gap:7px;font-size:13.5px">
-      <span class="live-dot"></span> <b>Transkrip Realtime (Live Chat)</b>
+<div class="row" style="margin-top:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+  <div class="row" style="align-items:center;gap:12px">
+    <p class="s" style="margin:0" id="src">Belum ada audio.</p>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;margin:0;user-select:none" title="Nyalakan/matikan transkrip realtime saat merekam">
+      <input type="checkbox" id="live-toggle" checked style="accent-color:var(--pri,#0ea5e9);cursor:pointer;width:15px;height:15px">
+      <span>Transkrip Realtime (Live Chat)</span>
     </label>
-    <div class="row" style="gap:6px">
+  </div>
+  <button class="btn g hide" id="da" style="padding:6px 14px;font-size:12.5px">⬇ Unduh Audio</button>
+</div></div>
+<div class="card hide" id="rt-card" style="margin-top:14px">
+  <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+    <label style="margin:0;display:flex;align-items:center;gap:7px;font-size:13.5px">
+      <span class="live-dot" id="live-dot"></span> <b>Transkrip Realtime (Live Chat)</b>
+    </label>
+    <div class="row" style="gap:6px;align-items:center">
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;margin:0;padding:2px 8px;border-radius:12px;background:var(--bg);border:1px solid var(--bdr)" title="Aktif / Nonaktifkan transkrip realtime">
+        <input type="checkbox" id="rt-toggle" checked style="accent-color:var(--pri,#0ea5e9);cursor:pointer;width:14px;height:14px">
+        <span id="rt-toggle-txt">Aktif</span>
+      </label>
       <button class="btn g" id="rt-to-tr" style="padding:4px 10px;font-size:12px" title="Gunakan teks ini ke tab Transkrip">📝 Pakai ke Transkrip</button>
       <button class="btn g" id="rt-copy" style="padding:4px 10px;font-size:12px">📋 Salin</button>
       <button class="btn g" id="rt-clear" style="padding:4px 10px;font-size:12px">Bersihkan</button>

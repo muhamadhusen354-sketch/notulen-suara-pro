@@ -319,6 +319,248 @@ const FILES = new Map();
 const regFile = (f, name) => { const tok = (name || f.name).replace(/[\\/]/g, '_'); FILES.set(tok, { file: f }); return tok; };
 let rec = null, busy = false, cancelFlag = false, curCtl = null;
 
+// ---------- Fast Live Chunk Streamer (Anti-Lag, Single-Flight, Auto-Detect)
+let liveStreamer = null;
+
+const HALLUCINATIONS = new Set([
+  'terima kasih', 'terima kasih.', 'terima kasih!', 'terima kasih banyak.',
+  'terima kasih sudah menonton', 'terima kasih telah menonton.',
+  'thank you', 'thank you.', 'thank you!', 'thank you very much.',
+  'thanks for watching', 'thanks for watching.',
+  'subtitle by', 'subtitles by', 'you', 'subtitles by the amara.org community',
+  '[blank_audio]', '(blank_audio)', 'blank_audio'
+]);
+
+function isHallucination(txt) {
+  if (!txt) return true;
+  const norm = txt.toLowerCase().trim().replace(/[.,!?;:\"'()\[\]]/g, '');
+  if (!norm || norm.length <= 1) return true;
+  if (HALLUCINATIONS.has(norm)) return true;
+  for (const h of HALLUCINATIONS) {
+    if (norm === h || norm === h.replace(/[.,!?;:\"'()\[\]]/g, '')) return true;
+  }
+  return false;
+}
+
+function stopLiveStreamer() {
+  if (!liveStreamer) return;
+  const ls = liveStreamer;
+  liveStreamer = null;
+  ls.active = false;
+  if (ls.timer) { clearTimeout(ls.timer); ls.timer = null; }
+  if (ls.vadTimer) { clearInterval(ls.vadTimer); ls.vadTimer = null; }
+  if (ls.curMr) {
+    try { ls.curMr.stop(); } catch (_) {}
+    ls.curMr = null;
+  }
+  if (ls.audioCtx) {
+    try { ls.audioCtx.close(); } catch (_) {}
+    ls.audioCtx = null;
+  }
+  if (ls.curCtl) {
+    try { ls.curCtl.abort(); } catch (_) {}
+    ls.curCtl = null;
+  }
+  ls.inFlight = false;
+}
+
+function pauseLiveStreamer() {
+  if (liveStreamer) {
+    liveStreamer.paused = true;
+    if (liveStreamer.curMr && liveStreamer.curMr.state === 'recording') {
+      try { liveStreamer.curMr.pause(); } catch (_) {}
+    }
+  }
+}
+
+function resumeLiveStreamer() {
+  if (liveStreamer) {
+    liveStreamer.paused = false;
+    if (liveStreamer.curMr && liveStreamer.curMr.state === 'paused') {
+      try { liveStreamer.curMr.resume(); } catch (_) {}
+    }
+  }
+}
+
+function setLiveStreamer(enabled) {
+  if (!enabled) {
+    stopLiveStreamer();
+  } else {
+    if (rec && rec.stream && (!liveStreamer || !liveStreamer.active)) {
+      startLiveStreamer(rec.stream, Boolean(rec.isSystem));
+    }
+  }
+}
+
+function startLiveStreamer(stream, isSystem) {
+  stopLiveStreamer();
+  if (!stream) return;
+
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  const CHUNK_MS = 3800;   // Interval rolling chunk 3.8 detik
+  const TIMEOUT_MS = 5000; // Batas toleransi 5 detik untuk drop-lag
+
+  let audioCtx = null;
+  let analyser = null;
+  let dataArray = null;
+  let speechDetected = false;
+
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      audioCtx = new AC();
+      const src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      src.connect(analyser);
+      dataArray = new Uint8Array(analyser.frequencyBinCount);
+    }
+  } catch (_) {}
+
+  const ls = {
+    active: true,
+    paused: false,
+    curMr: null,
+    timer: null,
+    vadTimer: null,
+    audioCtx,
+    inFlight: false,
+    curCtl: null,
+    flightStartTime: 0
+  };
+  liveStreamer = ls;
+
+  // Pantau energi frekuensi suara setiap 150ms
+  if (analyser && dataArray) {
+    ls.vadTimer = setInterval(() => {
+      if (!ls.active || ls.paused) return;
+      analyser.getByteFrequencyData(dataArray);
+      let sum = 0;
+      for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+      const avg = sum / dataArray.length;
+      if (avg > 12) {
+        speechDetected = true;
+      }
+    }, 150);
+  } else {
+    speechDetected = true;
+  }
+
+  const sendChunk = async (blob) => {
+    if (!ls.active) return;
+    const now = Date.now();
+
+    // Mekanisme Anti-Lag / Drop-Lag
+    if (ls.inFlight) {
+      const elapsed = now - ls.flightStartTime;
+      if (elapsed >= TIMEOUT_MS) {
+        // Request sebelumnya tersendat > 5 detik: putus dan lewati request lama!
+        if (ls.curCtl) {
+          try { ls.curCtl.abort(); } catch (_) {}
+          ls.curCtl = null;
+        }
+        ls.inFlight = false;
+        // Langsung melompat ke potongan suara terkini detik ini
+      } else {
+        // Masih dalam toleransi waktu wajar: abaikan chunk ini agar tidak menumpuk antrean
+        return;
+      }
+    }
+
+    const s = await getSettings().catch(() => null);
+    if (!s) return;
+    const provider = s.stt_provider || 'groq';
+    const key = getKey(provider);
+    if (!key) return;
+
+    const base = PROVIDER_BASE[provider] || PROVIDER_BASE.groq;
+    const ext = /mp4/.test(mime) ? 'mp4' : /ogg/.test(mime) ? 'ogg' : 'webm';
+    const fd = new FormData();
+    fd.append('file', blob, `live_chunk.${ext}`);
+    fd.append('model', s.stt_model || 'whisper-large-v3');
+    // Multilingual auto-detect: tidak mengunci bahasa 'id' sehingga Whisper otomatis mengenali Bahasa Inggris, Indonesia, dll
+    if (s.language && s.language !== 'auto') {
+      fd.append('language', s.language);
+    }
+    fd.append('response_format', 'text');
+    fd.append('temperature', '0');
+
+    ls.inFlight = true;
+    ls.flightStartTime = Date.now();
+    const ctl = ls.curCtl = new AbortController();
+    const to = setTimeout(() => {
+      try { ctl.abort(); } catch (_) {}
+    }, TIMEOUT_MS);
+
+    try {
+      const resp = await fetch(`${base}/audio/transcriptions`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + key },
+        body: fd,
+        signal: ctl.signal
+      });
+      clearTimeout(to);
+      if (resp.ok) {
+        let txt = (await resp.text()).trim();
+        if (txt && !isHallucination(txt)) {
+          emit('live_chunk', { text: txt, time: Date.now() });
+        }
+      }
+    } catch (_) {
+      // Abaikan error / abort agar siklus berikutnya tetap berjalan mulus
+    } finally {
+      clearTimeout(to);
+      if (ls.curCtl === ctl) {
+        ls.curCtl = null;
+        ls.inFlight = false;
+      }
+    }
+  };
+
+  const cycle = () => {
+    if (!ls.active) return;
+    if (ls.paused) {
+      ls.timer = setTimeout(cycle, 1000);
+      return;
+    }
+
+    speechDetected = !analyser;
+    let mr;
+    try {
+      mr = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 32000 }));
+    } catch (_) {
+      return;
+    }
+
+    const chunks = [];
+    mr.ondataavailable = e => {
+      if (e.data && e.data.size) chunks.push(e.data);
+    };
+
+    mr.onstop = () => {
+      if (chunks.length && speechDetected && ls.active) {
+        const chunkBlob = new Blob(chunks, { type: mr.mimeType || mime });
+        if (chunkBlob.size > 2000) {
+          sendChunk(chunkBlob);
+        }
+      }
+      if (ls.active) {
+        cycle();
+      }
+    };
+
+    mr.start();
+    ls.curMr = mr;
+    ls.timer = setTimeout(() => {
+      if (mr && mr.state === 'recording') {
+        try { mr.stop(); } catch (_) {}
+      }
+    }, CHUNK_MS);
+  };
+
+  cycle();
+}
+
 function pickFile() {
   return new Promise(resolve => {
     const i = document.createElement('input'); i.type = 'file';
@@ -330,7 +572,7 @@ function pickFile() {
 }
 window.addEventListener('dragover', e => e.preventDefault());
 
-async function startRecording(system) {
+async function startRecording(system, liveEnabled = true) {
   await ensureLic();
   if (rec) throw 'Perekaman sudah berjalan.';
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder))
@@ -397,11 +639,16 @@ async function startRecording(system) {
   seg();
   try { if (navigator.wakeLock) r.wl = await navigator.wakeLock.request('screen'); } catch { /* abaikan */ }
   rec = r;
+  rec.isSystem = Boolean(system);
+  if (liveEnabled !== false) {
+    startLiveStreamer(stream, Boolean(system));
+  }
 }
 async function pauseRecording() {
   const r = rec; if (!r) throw 'Tidak sedang merekam.';
   if (r.paused) return;
   r.paused = true;
+  pauseLiveStreamer();
   if (r.timer) { clearTimeout(r.timer); r.timer = null; }
   if (r.cur && r.cur.state === 'recording') {
     try { r.cur.pause(); } catch { /* abaikan */ }
@@ -411,6 +658,7 @@ async function resumeRecording() {
   const r = rec; if (!r) throw 'Tidak sedang merekam.';
   if (!r.paused) return;
   r.paused = false;
+  resumeLiveStreamer();
   if (r.cur && r.cur.state === 'paused') {
     try { r.cur.resume(); } catch { /* abaikan */ }
   }
@@ -419,6 +667,7 @@ async function resumeRecording() {
 async function stopRecording() {
   const r = rec; if (!r) throw 'Tidak sedang merekam.';
   rec = null; r.active = false; r.paused = false; clearTimeout(r.timer);
+  stopLiveStreamer();
   try { r.cur.stop(); } catch { r.done(); }
   await r.finished;
   if (r.tracksToStop && r.tracksToStop.length) {
@@ -491,7 +740,10 @@ async function sttPart(base, key, s, prompt, part) {
   for (let a = 0; a < 4; a++) {
     if (cancelFlag) throw 'Dibatalkan.';
     const fd = new FormData();
-    fd.append('file', part.blob, part.name); fd.append('model', s.stt_model); fd.append('language', 'id');
+    fd.append('file', part.blob, part.name); fd.append('model', s.stt_model);
+    if (s.language && s.language !== 'auto') {
+      fd.append('language', s.language);
+    }
     fd.append('response_format', 'text'); fd.append('temperature', '0'); if (prompt) fd.append('prompt', prompt);
     const ctl = curCtl = new AbortController(), to = setTimeout(() => ctl.abort(), 300000);
     try {
@@ -576,7 +828,8 @@ const CMD = {
   activate_license: async ({ key }) => { const l = licLoad(); await verifyKey(key, l.machine); l.key = key.trim(); ls.set('nsp_lic', JSON.stringify(l)); return licStatus(); },
   list_templates: async () => TEMPLATES.map(t => ({ id: t.id, nama: t.nama })),
   get_template: async ({ id }) => getTemplate(id),
-  start_recording: async (a) => startRecording(a && a.system),
+  start_recording: async (a) => startRecording(a && a.system, a && a.live !== false),
+  set_live_transcribe: async (a) => { setLiveStreamer(a && a.enabled); },
   pause_recording: async () => pauseRecording(),
   resume_recording: async () => resumeRecording(),
   stop_recording: async () => stopRecording(),

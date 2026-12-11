@@ -61,6 +61,7 @@ textarea{resize:vertical;min-height:300px;line-height:1.6}label{display:block;fo
 
 /* ---- Live Realtime Transcript Chat Box ---- */
 .live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 7px #ef4444;animation:blink 1.2s infinite}
+.live-dot.off{background:#94a3b8;box-shadow:none;animation:none}
 .live-chat-box{
   background:#f8fafc;
   border:1px solid var(--line);

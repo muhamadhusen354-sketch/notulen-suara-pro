@@ -19,11 +19,56 @@ async function refreshLic() {
 }
 $('la').onclick = async () => { try { await inv('activate_license', { key: $('lk').value }); $('lk').value = ''; toast('Lisensi aktif. Terima kasih!'); } catch (e) { err(e); } refreshLic(); };
 
-// ---- audio
+// ---- audio & live transkripsi
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let liveRec = null;
 let liveActive = false;
 let liveLines = [];
+let hasGroqKey = false;
+
+inv('has_api_key', { provider: 'groq' }).then(h => { hasGroqKey = h; });
+
+function isLiveEnabled() {
+  const v = localStorage.getItem('nsp_live_transcript');
+  return v === null ? true : v === 'true';
+}
+
+function syncLiveToggleUI(enabled) {
+  if ($('live-toggle')) $('live-toggle').checked = enabled;
+  if ($('rt-toggle')) $('rt-toggle').checked = enabled;
+  if ($('rt-toggle-txt')) $('rt-toggle-txt').textContent = enabled ? 'Aktif' : 'Nonaktif';
+  const dot = $('live-dot');
+  if (dot) dot.classList.toggle('off', !enabled);
+}
+
+function setLiveEnabled(enabled) {
+  localStorage.setItem('nsp_live_transcript', enabled ? 'true' : 'false');
+  syncLiveToggleUI(enabled);
+  inv('set_live_transcribe', { enabled });
+
+  if (enabled) {
+    if (st.rec) {
+      if ($('rt-card')) $('rt-card').classList.remove('hide');
+      startLive(st.rec === 'sys');
+      toast('Transkrip realtime diaktifkan');
+    }
+  } else {
+    stopLive();
+    if ($('rt-card')) $('rt-card').classList.add('hide');
+    toast('Transkrip realtime dinonaktifkan (audio tetap direkam)');
+  }
+}
+
+if ($('live-toggle')) $('live-toggle').onchange = e => setLiveEnabled(e.target.checked);
+if ($('rt-toggle')) $('rt-toggle').onchange = e => setLiveEnabled(e.target.checked);
+syncLiveToggleUI(isLiveEnabled());
+
+// Listener event chunk dari backend / web.js Fast Live Streamer (Groq Whisper)
+T.event.listen('live_chunk', e => {
+  if (e && e.payload && e.payload.text) {
+    addLiveChat(e.payload.text);
+  }
+});
 
 function initLiveRecognition() {
   if (!SpeechRecognition) return null;
@@ -48,12 +93,20 @@ function initLiveRecognition() {
   };
 
   r.onerror = (e) => {
-    if (e.error === 'not-allowed') liveActive = false;
+    if (e.error === 'not-allowed') {
+      liveActive = false;
+      const emp = $('rt-empty');
+      if (emp) emp.textContent = 'Izin mikrofon browser belum aktif untuk live transkrip.';
+    }
   };
 
   r.onend = () => {
-    if (liveActive && st.rec && !st.paused) {
-      try { r.start(); } catch (_) {}
+    if (liveActive && st.rec && !st.paused && !hasGroqKey) {
+      setTimeout(() => {
+        if (liveActive && st.rec && !st.paused && !hasGroqKey) {
+          try { r.start(); } catch (_) {}
+        }
+      }, 300);
     }
   };
 
@@ -61,6 +114,8 @@ function initLiveRecognition() {
 }
 
 function addLiveChat(text) {
+  text = (text || '').trim();
+  if (!text) return;
   const box = $('rt-box');
   const emp = $('rt-empty');
   if (emp) emp.remove();
@@ -119,18 +174,24 @@ function updateLiveInterim(interim) {
   box.scrollTop = box.scrollHeight;
 }
 
-function startLive() {
+function startLive(isSystem) {
+  if (!isLiveEnabled()) return;
   if (!$('rt-card')) return;
   $('rt-card').classList.remove('hide');
-  if (!SpeechRecognition) {
-    $('rt-desc').textContent = 'Fitur transkrip realtime live chat optimal di Google Chrome atau Microsoft Edge.';
-    const emp = $('rt-empty');
-    if (emp) emp.textContent = 'Browser ini belum mendukung Web Speech Recognition. Audio tetap direkam dan dapat ditranskripsi setelah selesai.';
-    return;
+  syncLiveToggleUI(true);
+
+  if (isSystem) {
+    $('rt-desc').innerHTML = '🔴 <b>Rapat Online:</b> Suara peserta (laptop) &amp; mic langsung ditranskripsikan secara live.';
+  } else {
+    $('rt-desc').textContent = 'Teks ucapan otomatis terdeteksi kata demi kata saat rapat berlangsung:';
   }
+
   liveActive = true;
-  if (!liveRec) liveRec = initLiveRecognition();
-  try { liveRec.start(); } catch (_) {}
+  // Jika tidak ada Groq API key dan browser mendukung Web Speech, gunakan sebagai fallback lokal mic
+  if (!hasGroqKey && SpeechRecognition) {
+    if (!liveRec) liveRec = initLiveRecognition();
+    try { liveRec.start(); } catch (_) {}
+  }
 }
 
 function pauseLive() {
@@ -138,7 +199,7 @@ function pauseLive() {
 }
 
 function resumeLive() {
-  if (liveActive && liveRec) { try { liveRec.start(); } catch (_) {} }
+  if (liveActive && !hasGroqKey && liveRec) { try { liveRec.start(); } catch (_) {} }
 }
 
 function stopLive() {
@@ -175,7 +236,7 @@ async function toggleRec(system) {
     catch (e) { return err('Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser/HP.'); }
   }
   if ($('da')) $('da').classList.add('hide');
-  try { await inv('start_recording', { system }); } catch (e) { return err(e); }
+  try { await inv('start_recording', { system, live: isLiveEnabled() }); } catch (e) { return err(e); }
   st.rec = system ? 'sys' : 'mic';
   st.paused = false;
   st.elapsed = 0;
@@ -189,7 +250,7 @@ async function toggleRec(system) {
     $('rp').classList.remove('y');
     $('rp').classList.add('g');
   }
-  startLive();
+  startLive(Boolean(system));
   st.timer = setInterval(() => {
     if (st.paused) return;
     const cur = Math.floor((st.elapsed + (Date.now() - st.t0)) / 1000);
