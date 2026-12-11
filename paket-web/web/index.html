@@ -9,7 +9,7 @@
 <main>
 <section class="pg on" id="p1"><h2>Rekam atau pilih file rapat</h2><p class="s">Suara rapat diubah menjadi teks Bahasa Indonesia.</p>
 <div class="card"><div class="drop" id="drop">Ketuk untuk memilih file audio (atau tarik file ke sini)<br><small>mp3 · m4a · mp4 · wav · flac · ogg · mkv</small></div>
-<div class="row" style="margin-top:14px"><button class="btn r" id="rm">● Rekam Mikrofon</button><button class="btn g" id="ro">🖥 Rekam Rapat Online (suara laptop + mic)</button><b id="tm" class="hide">00:00</b></div>
+<div class="row" style="margin-top:14px"><button class="btn r" id="rm">● Rekam Mikrofon</button><button class="btn g hide" id="rp">⏸ Jeda</button><button class="btn g" id="ro">🖥 Rekam Rapat Online (suara laptop + mic)</button><b id="tm" class="hide">00:00</b></div>
 <p class="s" style="margin:12px 0 0" id="src">Belum ada audio.</p></div>
 <div class="card"><label>Mesin transkripsi</label><div class="seg" id="eng"><button data-v="local">💻 Lokal (offline, data tidak keluar)</button><button data-v="cloud">☁ Cloud (cepat, perlu internet &amp; API key)</button></div></div>
 <div class="row"><button class="btn" id="go" style="flex:1;padding:14px">▶ Transkripsi Sekarang</button><button class="btn g hide" id="cx">Batal</button></div>
@@ -27,12 +27,71 @@
 <section class="pg" id="p5"><h2>Riwayat</h2><p class="s">Rapat yang disimpan di browser perangkat ini. Menghapus data browser akan menghapus riwayat.</p><div class="card" id="hist"></div></section>
 
 <section class="pg" id="p4"><h2>Pengaturan</h2>
-<div class="card"><label>Lisensi</label><p class="s" id="ls" style="margin:0 0 8px"></p><div class="row"><input id="lk" placeholder="Tempel kode lisensi NSP1.…" style="flex:1"><button class="btn" id="la">Aktifkan</button></div></div>
+<div class="card"><label>Lisensi Aplikasi</label><p class="s" id="ls" style="margin:0 0 8px"></p><div class="row"><input id="lk" placeholder="Tempel kode lisensi NSP1.…" style="flex:1"><button class="btn" id="la">Aktifkan</button></div><p class="s" style="margin:10px 0 0;font-size:12.5px">Masa uji coba gratis aktif selama <b>7 hari</b> pertama. Setelah 7 hari, masukkan kode lisensi dari pemilik aplikasi dengan menyertakan ID Komputer/Perangkat Anda.</p></div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <label style="font-size:14px;margin:0">📖 Panduan Singkat API Key (Login dengan Akun Google)</label>
+    <span class="badge-rec">Mudah &amp; Cepat</span>
+  </div>
+  <p class="s" style="margin:0 0 12px">Transkripsi &amp; pembuatan notulen otomatis membutuhkan API Key AI. Anda dapat langsung mengaktifkannya gratis menggunakan <b>Akun Google</b> Anda:</p>
+  
+  <div class="tut-grid">
+    <div class="tut-box">
+      <div class="tut-head">
+        <b>1. Google Gemini</b>
+        <span class="badge-rec">Rekomendasi Notulen</span>
+      </div>
+      <p class="tut-desc">Sangat cerdas &amp; cepat untuk menyusun notulen rapat secara gratis.</p>
+      <ol class="tut-steps">
+        <li>Klik tombol di bawah lalu login dengan akun <b>Google</b> Anda.</li>
+        <li>Klik tombol <b>"Create API key"</b> (Buat Kunci API).</li>
+        <li>Salin kunci tersebut, lalu tempelkan di kolom <b>Key Gemini</b> di bawah.</li>
+      </ol>
+      <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" class="btn-link">
+        🔑 Ambil Key Gemini (via Google) ↗
+      </a>
+    </div>
+
+    <div class="tut-box">
+      <div class="tut-head">
+        <b>2. Groq</b>
+        <span class="badge-fast">Super Cepat (Whisper)</span>
+      </div>
+      <p class="tut-desc">Tercepat di dunia untuk transkripsi audio Whisper dan pembuatan notulen.</p>
+      <ol class="tut-steps">
+        <li>Klik tombol di bawah lalu pilih <b>"Continue with Google"</b>.</li>
+        <li>Klik <b>"Create API Key"</b>, beri nama bebas, lalu salin kuncinya.</li>
+        <li>Tempelkan di kolom <b>Key Groq</b> di bawah.</li>
+      </ol>
+      <a href="https://console.groq.com/keys" target="_blank" rel="noopener" class="btn-link">
+        🔑 Ambil Key Groq (via Google) ↗
+      </a>
+    </div>
+
+    <div class="tut-box">
+      <div class="tut-head">
+        <b>3. OpenAI</b>
+        <span class="badge-ai">ChatGPT / Whisper</span>
+      </div>
+      <p class="tut-desc">Penyedia AI standar internasional untuk transkripsi dan notulen.</p>
+      <ol class="tut-steps">
+        <li>Klik tombol di bawah lalu pilih <b>"Continue with Google"</b>.</li>
+        <li>Buka menu <b>API Keys</b> &rarr; klik <b>"Create new secret key"</b>.</li>
+        <li>Salin kuncinya dan tempelkan di kolom <b>Key OpenAI</b> di bawah.</li>
+      </ol>
+      <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" class="btn-link">
+        🔑 Ambil Key OpenAI (via Google) ↗
+      </a>
+    </div>
+  </div>
+</div>
+
 <div class="card"><label>Template / Bidang rapat</label><p class="s" style="margin:0 0 8px">Memilih bidang akan mengisi ulang Prompt notulen &amp; Glosarium di bawah dengan bawaan bidang tersebut. Setelah itu tetap bisa diedit.</p><select id="tpl"></select></div>
 <div class="card"><div class="g2"><div><label>Transkripsi cloud: penyedia</label><select id="sp"><option value="groq">Groq</option><option value="openai">OpenAI</option></select></div><div><label>Model transkripsi cloud</label><input id="sm2" placeholder="whisper-large-v3"></div>
 <div><label>Notulen AI: penyedia</label><select id="lp"><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openai">OpenAI</option></select></div><div><label>Model notulen AI</label><input id="lm" placeholder="gemini-flash-latest"></div></div>
 <p class="s" style="margin:14px 0 6px" id="khint">API key disimpan di Windows Credential Manager (bukan file teks). Kosongkan kotak = tidak diubah.</p>
-<div class="g2"><div><label>Key Groq <span id="k_groq"></span></label><input type="password" id="kg"></div><div><label>Key Gemini <span id="k_gemini"></span></label><input type="password" id="kgm"></div><div><label>Key OpenAI <span id="k_openai"></span></label><input type="password" id="ko"></div></div></div>
+<div class="g2"><div><div class="lbl-row"><label>Key Groq <span id="k_groq"></span></label><a href="https://console.groq.com/keys" target="_blank" rel="noopener" class="mini-link">Ambil Key ↗</a></div><input type="password" id="kg"></div><div><div class="lbl-row"><label>Key Gemini <span id="k_gemini"></span></label><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" class="mini-link">Ambil Key ↗</a></div><input type="password" id="kgm"></div><div><div class="lbl-row"><label>Key OpenAI <span id="k_openai"></span></label><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener" class="mini-link">Ambil Key ↗</a></div><input type="password" id="ko"></div></div></div>
 <div class="card"><label>Model lokal (diunduh sekali)</label><div id="mods"></div></div>
 <div class="card"><label>Prompt notulen (instruksi untuk AI)</label><textarea id="pr" style="min-height:160px"></textarea></div>
 <div class="card"><label>Glosarium istilah (satu per baris)</label><textarea id="gl" style="min-height:160px"></textarea></div>

@@ -5,11 +5,9 @@
 'use strict';
 
 // ===== PENGATURAN LISENSI =====
-// Kosong = versi web tanpa batas masa percobaan.
-// Kalau mau memberlakukan lisensi, isi dengan 32 angka kunci publik yang SAMA dengan PUBKEY di license.rs,
-// mis. const PUBKEY = [0x12, 0x34, ...];
-const PUBKEY = [];
-const TRIAL_DAYS = 14;
+// Kunci publik Ed25519 (32 byte) yang berpasangan dengan tools/private.key
+const PUBKEY = [164, 164, 52, 191, 157, 91, 18, 113, 146, 56, 164, 93, 136, 150, 227, 184, 49, 222, 158, 49, 44, 51, 159, 180, 152, 255, 128, 117, 196, 120, 83, 72];
+const TRIAL_DAYS = 7;
 
 const TEMPLATES = [
   { id: 'umum', nama: 'Umum / Korporat' },
@@ -341,7 +339,7 @@ async function startRecording() {
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch (e) { throw e && e.name === 'NotFoundError' ? 'Mikrofon tidak ditemukan.' : 'Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser.'; }
   const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
-  const r = { stream, mime, segs: [], active: true, cur: null, timer: null, done: null, wl: null };
+  const r = { stream, mime, segs: [], active: true, paused: false, cur: null, timer: null, done: null, wl: null };
   const seg = () => {
     const mr = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 32000 }));
     const ch = [];
@@ -355,9 +353,27 @@ async function startRecording() {
   try { if (navigator.wakeLock) r.wl = await navigator.wakeLock.request('screen'); } catch { /* abaikan */ }
   rec = r;
 }
+async function pauseRecording() {
+  const r = rec; if (!r) throw 'Tidak sedang merekam.';
+  if (r.paused) return;
+  r.paused = true;
+  if (r.timer) { clearTimeout(r.timer); r.timer = null; }
+  if (r.cur && r.cur.state === 'recording') {
+    try { r.cur.pause(); } catch { /* abaikan */ }
+  }
+}
+async function resumeRecording() {
+  const r = rec; if (!r) throw 'Tidak sedang merekam.';
+  if (!r.paused) return;
+  r.paused = false;
+  if (r.cur && r.cur.state === 'paused') {
+    try { r.cur.resume(); } catch { /* abaikan */ }
+  }
+  r.timer = setTimeout(() => { try { r.cur.stop(); } catch { /* abaikan */ } }, CHUNK_SEC * 1000);
+}
 async function stopRecording() {
   const r = rec; if (!r) throw 'Tidak sedang merekam.';
-  rec = null; r.active = false; clearTimeout(r.timer);
+  rec = null; r.active = false; r.paused = false; clearTimeout(r.timer);
   try { r.cur.stop(); } catch { r.done(); }
   await r.finished;
   r.stream.getTracks().forEach(t => t.stop());
@@ -501,6 +517,8 @@ const CMD = {
   list_templates: async () => TEMPLATES.map(t => ({ id: t.id, nama: t.nama })),
   get_template: async ({ id }) => getTemplate(id),
   start_recording: async () => startRecording(),
+  pause_recording: async () => pauseRecording(),
+  resume_recording: async () => resumeRecording(),
   stop_recording: async () => stopRecording(),
   transcribe: async ({ path }) => transcribe(path),
   cancel_job: async () => { cancelFlag = true; try { if (curCtl) curCtl.abort(); } catch { /* abaikan */ } },

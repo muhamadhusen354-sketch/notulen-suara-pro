@@ -1,5 +1,5 @@
 const T = window.__TAURI__, inv = (c, a) => T.core.invoke(c, a), $ = i => document.getElementById(i);
-const st = { path: null, engine: 'local', rec: null, timer: null, t0: 0, id: '', busy: false, s: null };
+const st = { path: null, engine: 'local', rec: null, timer: null, t0: 0, elapsed: 0, paused: false, id: '', busy: false, s: null };
 const AND = true; // versi web/HP: cloud saja + mikrofon saja
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3000); };
 const err = e => alert(typeof e === 'string' ? e : JSON.stringify(e));
@@ -13,8 +13,8 @@ document.querySelectorAll('#eng button').forEach(b => b.onclick = async () => { 
 async function refreshLic() {
   const l = await inv('license_status');
   if (l.web) { $('lic').textContent = 'Versi web'; $('ls').innerHTML = 'Versi web: tanpa batas masa percobaan.<br>ID perangkat ini: <b>' + l.machine + '</b>'; return; }
-  $('lic').innerHTML = l.licensed ? `<span class="ok">●</span> Berlisensi: ${esc(l.name)}` : (l.trial_days_left > 0 ? `Percobaan: ${l.trial_days_left} hari lagi` : '<span class="er">●</span> Percobaan habis');
-  $('ls').innerHTML = (l.licensed ? `Aktif untuk <b>${esc(l.name)}</b> (${esc(l.plan)})` : `Belum berlisensi. Sisa percobaan ${l.trial_days_left} hari.`) + `<br>ID komputer ini: <b>${l.machine}</b>`;
+  $('lic').innerHTML = l.licensed ? `<span class="ok">●</span> Berlisensi: ${esc(l.name)}` : (l.trial_days_left > 0 ? `Uji coba: ${l.trial_days_left} hari lagi` : '<span class="er">●</span> Masa coba habis');
+  $('ls').innerHTML = (l.licensed ? `Aktif untuk <b>${esc(l.name)}</b> (${esc(l.plan)})` : (l.trial_days_left > 0 ? `Belum berlisensi. Sisa masa uji coba gratis: <b>${l.trial_days_left} hari</b>.` : `<span class="er">Masa uji coba 7 hari telah habis. Masukkan lisensi dari pemilik untuk membuka fitur.</span>`)) + `<br>ID perangkat ini: <b>${l.machine}</b>`;
 }
 $('la').onclick = async () => { try { await inv('activate_license', { key: $('lk').value }); $('lk').value = ''; toast('Lisensi aktif. Terima kasih!'); } catch (e) { err(e); } refreshLic(); };
 
@@ -24,19 +24,65 @@ $('drop').onclick = async () => { const p = await T.dialog.open({ multiple: fals
 T.webview.getCurrentWebview().onDragDropEvent(e => { if (e.payload.type === 'drop' && e.payload.paths.length) setAudio(e.payload.paths[0]); });
 async function toggleRec(system) {
   if (st.rec) {
-    clearInterval(st.timer); st.rec = null; $('tm').classList.add('hide');
+    clearInterval(st.timer); st.rec = null; st.paused = false;
+    $('tm').classList.add('hide'); $('tm').classList.remove('blink');
+    if ($('rp')) { $('rp').classList.add('hide'); $('rp').textContent = '⏸ Jeda'; $('rp').classList.remove('y'); $('rp').classList.add('g'); }
     $('rm').textContent = '● Rekam Mikrofon'; $('ro').disabled = false; $('rm').disabled = false;
     try { setAudio(await inv('stop_recording')); } catch (e) { err(e); }
     return;
   }
   if (AND) { try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { return err('Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser/HP.'); } }
   try { await inv('start_recording', { system }); } catch (e) { return err(e); }
-  st.rec = system ? 'sys' : 'mic'; st.t0 = Date.now(); $('tm').classList.remove('hide');
-  st.timer = setInterval(() => { const x = Math.floor((Date.now() - st.t0) / 1000); $('tm').textContent = String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }, 500);
+  st.rec = system ? 'sys' : 'mic';
+  st.paused = false;
+  st.elapsed = 0;
+  st.t0 = Date.now();
+  $('tm').textContent = '00:00';
+  $('tm').classList.remove('hide');
+  $('tm').classList.remove('blink');
+  if ($('rp')) {
+    $('rp').classList.remove('hide');
+    $('rp').textContent = '⏸ Jeda';
+    $('rp').classList.remove('y');
+    $('rp').classList.add('g');
+  }
+  st.timer = setInterval(() => {
+    if (st.paused) return;
+    const cur = Math.floor((st.elapsed + (Date.now() - st.t0)) / 1000);
+    $('tm').textContent = String(Math.floor(cur / 60)).padStart(2, '0') + ':' + String(cur % 60).padStart(2, '0');
+  }, 500);
   $('rm').textContent = '■ Stop Rekam'; $('ro').disabled = true;
 }
 $('rm').onclick = () => toggleRec(false);
 $('ro').onclick = () => toggleRec(true);
+if ($('rp')) {
+  $('rp').onclick = async () => {
+    if (!st.rec) return;
+    if (!st.paused) {
+      try {
+        await inv('pause_recording');
+        st.paused = true;
+        st.elapsed += Date.now() - st.t0;
+        $('rp').textContent = '▶ Lanjutkan';
+        $('rp').classList.remove('g');
+        $('rp').classList.add('y');
+        $('tm').classList.add('blink');
+        toast('Rekaman dijeda');
+      } catch (e) { err(e); }
+    } else {
+      try {
+        await inv('resume_recording');
+        st.paused = false;
+        st.t0 = Date.now();
+        $('rp').textContent = '⏸ Jeda';
+        $('rp').classList.remove('y');
+        $('rp').classList.add('g');
+        $('tm').classList.remove('blink');
+        toast('Melanjutkan rekaman');
+      } catch (e) { err(e); }
+    }
+  };
+}
 
 // ---- transkripsi
 T.event.listen('progress', e => { $('pb').style.width = e.payload.pct + '%'; $('jm').textContent = e.payload.msg; });
