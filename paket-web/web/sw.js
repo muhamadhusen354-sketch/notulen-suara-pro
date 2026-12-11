@@ -1,5 +1,5 @@
 // Service worker: simpan kerangka aplikasi agar cepat dibuka. Data & API tidak pernah di-cache.
-const C = 'nsp-web-v3';
+const C = 'nsp-web-v3.1';
 const T = ['umum', 'konstruksi', 'kesehatan', 'pendidikan', 'bisnis'];
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'web.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
   .concat(T.map(t => `resources/templates/${t}.txt`), T.map(t => `resources/glosarium/${t}.txt`));
