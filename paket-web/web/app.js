@@ -1,6 +1,7 @@
 const T = window.__TAURI__, inv = (c, a) => T.core.invoke(c, a), $ = i => document.getElementById(i);
 const st = { path: null, engine: 'local', rec: null, timer: null, t0: 0, elapsed: 0, paused: false, id: '', busy: false, s: null };
-const AND = true; // versi web/HP: cloud saja + mikrofon saja
+const AND = true; // versi web
+const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3000); };
 const err = e => alert(typeof e === 'string' ? e : JSON.stringify(e));
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,7 +20,11 @@ async function refreshLic() {
 $('la').onclick = async () => { try { await inv('activate_license', { key: $('lk').value }); $('lk').value = ''; toast('Lisensi aktif. Terima kasih!'); } catch (e) { err(e); } refreshLic(); };
 
 // ---- audio
-const setAudio = (p) => { st.path = p; $('src').innerHTML = '✔ Siap: <b>' + esc(p.split(/[\\/]/).pop()) + '</b>'; };
+const setAudio = (p) => {
+  st.path = p;
+  $('src').innerHTML = '✔ Siap: <b>' + esc(p.split(/[\\/]/).pop()) + '</b>';
+  if ($('da')) $('da').classList.remove('hide');
+};
 $('drop').onclick = async () => { const p = await T.dialog.open({ multiple: false, filters: [{ name: 'Audio/Video', extensions: ['mp3', 'm4a', 'mp4', 'wav', 'flac', 'ogg', 'mkv', 'aac', 'webm'] }] }); if (p) setAudio(p); };
 T.webview.getCurrentWebview().onDragDropEvent(e => { if (e.payload.type === 'drop' && e.payload.paths.length) setAudio(e.payload.paths[0]); });
 async function toggleRec(system) {
@@ -27,11 +32,17 @@ async function toggleRec(system) {
     clearInterval(st.timer); st.rec = null; st.paused = false;
     $('tm').classList.add('hide'); $('tm').classList.remove('blink');
     if ($('rp')) { $('rp').classList.add('hide'); $('rp').textContent = '⏸ Jeda'; $('rp').classList.remove('y'); $('rp').classList.add('g'); }
-    $('rm').textContent = '● Rekam Mikrofon'; $('ro').disabled = false; $('rm').disabled = false;
+    $('rm').textContent = '● Rekam Mikrofon';
+    $('ro').textContent = '🖥 Rekam Rapat Online (suara laptop + mic)';
+    $('ro').disabled = false; $('rm').disabled = false;
     try { setAudio(await inv('stop_recording')); } catch (e) { err(e); }
     return;
   }
-  if (AND) { try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { return err('Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser/HP.'); } }
+  if (!system && AND) {
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); }
+    catch (e) { return err('Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser/HP.'); }
+  }
+  if ($('da')) $('da').classList.add('hide');
   try { await inv('start_recording', { system }); } catch (e) { return err(e); }
   st.rec = system ? 'sys' : 'mic';
   st.paused = false;
@@ -51,10 +62,25 @@ async function toggleRec(system) {
     const cur = Math.floor((st.elapsed + (Date.now() - st.t0)) / 1000);
     $('tm').textContent = String(Math.floor(cur / 60)).padStart(2, '0') + ':' + String(cur % 60).padStart(2, '0');
   }, 500);
-  $('rm').textContent = '■ Stop Rekam'; $('ro').disabled = true;
+  if (system) {
+    $('ro').textContent = '■ Stop Rapat Online';
+    $('rm').disabled = true;
+  } else {
+    $('rm').textContent = '■ Stop Rekam';
+    $('ro').disabled = true;
+  }
 }
 $('rm').onclick = () => toggleRec(false);
 $('ro').onclick = () => toggleRec(true);
+if ($('da')) {
+  $('da').onclick = async () => {
+    if (!st.path) return alert('Belum ada audio untuk diunduh.');
+    try {
+      await inv('download_audio', { path: st.path });
+      toast('File audio berhasil diunduh');
+    } catch (e) { err(e); }
+  };
+}
 if ($('rp')) {
   $('rp').onclick = async () => {
     if (!st.rec) return;
@@ -146,10 +172,14 @@ $('sv').onclick = async () => {
     toast('Pengaturan disimpan'); loadSettings();
   } catch (e) { err(e); }
 };
-// ---- khusus Android: sembunyikan fitur yang tak tersedia, paksa cloud ----
+// ---- khusus Android / Mobile: sembunyikan fitur yang tak tersedia, paksa cloud ----
 function applyAndroid() {
+  if (isMobile) {
+    $('ro').classList.add('hide');                                     // rekam suara rapat sistem tak ada di browser HP
+  } else {
+    $('ro').classList.remove('hide');                                  // di laptop / PC tombol tampil
+  }
   if (!AND) return;
-  $('ro').classList.add('hide');                                     // rekam suara sistem tak ada di HP
   const lb = $('eng').querySelector('[data-v=local]'); if (lb) lb.classList.add('hide'); // mesin lokal tak disertakan
   const ml = $('mods') && $('mods').closest('.card'); if (ml) ml.classList.add('hide');
   const kh = $('khint'); if (kh) kh.textContent = 'API key disimpan di browser perangkat ini (jangan dipakai di perangkat bersama). Kosongkan kotak = tidak diubah.';

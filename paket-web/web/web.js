@@ -248,7 +248,7 @@ const progress = (pct, msg) => emit('progress', { pct, msg });
 
 function download(name, data, type) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.href = data instanceof Blob ? URL.createObjectURL(data) : URL.createObjectURL(new Blob([data], { type }));
   a.download = name; a.style.display = 'none';
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
@@ -330,16 +330,61 @@ function pickFile() {
 }
 window.addEventListener('dragover', e => e.preventDefault());
 
-async function startRecording() {
+async function startRecording(system) {
   await ensureLic();
   if (rec) throw 'Perekaman sudah berjalan.';
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder))
     throw 'Browser ini tidak mendukung perekaman. Pakai Chrome/Safari terbaru, atau pilih file audio.';
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { throw e && e.name === 'NotFoundError' ? 'Mikrofon tidak ditemukan.' : 'Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser.'; }
+  const tracksToStop = [];
+  if (system) {
+    if (!navigator.mediaDevices.getDisplayMedia) {
+      throw 'Browser ini tidak mendukung perekaman layar/audio sistem. Gunakan Google Chrome atau Microsoft Edge di Laptop/PC.';
+    }
+    let displayStream;
+    try {
+      displayStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    } catch (e) {
+      throw 'Perekaman rapat online dibatalkan atau izin tidak diberikan.';
+    }
+    const audioTracks = displayStream.getAudioTracks();
+    if (!audioTracks.length) {
+      displayStream.getTracks().forEach(t => t.stop());
+      throw 'Audio sistem tidak terdeteksi! Saat jendela pop-up muncul, pastikan Anda MENCENTANG kotak "Bagikan audio sistem" (Share system audio).';
+    }
+    tracksToStop.push(...displayStream.getTracks());
+
+    // Campurkan suara mikrofon laptop pengguna agar suara Anda juga terekam bersama rapat online
+    let micStream = null;
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      tracksToStop.push(...micStream.getTracks());
+    } catch { /* jika mic tidak diizinkan, rekam audio sistem saja */ }
+
+    if (micStream && micStream.getAudioTracks().length) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AC();
+        const dest = ctx.createMediaStreamDestination();
+        const sysSource = ctx.createMediaStreamSource(displayStream);
+        const micSource = ctx.createMediaStreamSource(micStream);
+        sysSource.connect(dest);
+        micSource.connect(dest);
+        stream = dest.stream;
+      } catch {
+        stream = displayStream;
+      }
+    } else {
+      stream = displayStream;
+    }
+  } else {
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { throw e && e.name === 'NotFoundError' ? 'Mikrofon tidak ditemukan.' : 'Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser.'; }
+    tracksToStop.push(...stream.getTracks());
+  }
+
   const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
-  const r = { stream, mime, segs: [], active: true, paused: false, cur: null, timer: null, done: null, wl: null };
+  const r = { stream, tracksToStop, mime, segs: [], active: true, paused: false, cur: null, timer: null, done: null, wl: null };
   const seg = () => {
     const mr = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 32000 }));
     const ch = [];
@@ -376,7 +421,11 @@ async function stopRecording() {
   rec = null; r.active = false; r.paused = false; clearTimeout(r.timer);
   try { r.cur.stop(); } catch { r.done(); }
   await r.finished;
-  r.stream.getTracks().forEach(t => t.stop());
+  if (r.tracksToStop && r.tracksToStop.length) {
+    r.tracksToStop.forEach(t => { try { t.stop(); } catch { /* abaikan */ } });
+  } else {
+    r.stream.getTracks().forEach(t => { try { t.stop(); } catch { /* abaikan */ } });
+  }
   try { if (r.wl) r.wl.release(); } catch { /* abaikan */ }
   if (!r.segs.length) throw 'Rekaman kosong. Coba lagi.';
   const ext = /mp4/.test(r.mime) ? 'mp4' : /ogg/.test(r.mime) ? 'ogg' : 'webm';
@@ -384,6 +433,17 @@ async function stopRecording() {
   const name = `rapat_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}.${ext}`;
   FILES.set(name, { segments: r.segs, ext });
   return name;
+}
+function downloadAudio(path) {
+  const f = FILES.get(path);
+  if (!f) throw 'File audio tidak ditemukan.';
+  if (f.segments) {
+    const ext = f.ext || 'webm';
+    const blob = new Blob(f.segments, { type: 'audio/' + ext });
+    download(path, blob, blob.type);
+  } else if (f.file) {
+    download(f.file.name || path, f.file, f.file.type || 'audio/wav');
+  }
 }
 
 // ---------- audio -> potongan WAV (untuk file besar / format tak didukung API)
@@ -516,10 +576,11 @@ const CMD = {
   activate_license: async ({ key }) => { const l = licLoad(); await verifyKey(key, l.machine); l.key = key.trim(); ls.set('nsp_lic', JSON.stringify(l)); return licStatus(); },
   list_templates: async () => TEMPLATES.map(t => ({ id: t.id, nama: t.nama })),
   get_template: async ({ id }) => getTemplate(id),
-  start_recording: async () => startRecording(),
+  start_recording: async (a) => startRecording(a && a.system),
   pause_recording: async () => pauseRecording(),
   resume_recording: async () => resumeRecording(),
   stop_recording: async () => stopRecording(),
+  download_audio: async ({ path }) => downloadAudio(path),
   transcribe: async ({ path }) => transcribe(path),
   cancel_job: async () => { cancelFlag = true; try { if (curCtl) curCtl.abort(); } catch { /* abaikan */ } },
   build_prompt: async ({ meta, transcript }) => { const s = await getSettings(); return buildPrompt(s, meta, transcript, (await getTemplate('umum')).prompt); },

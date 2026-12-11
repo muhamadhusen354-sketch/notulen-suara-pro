@@ -9,8 +9,8 @@
 <main>
 <section class="pg on" id="p1"><h2>Rekam atau pilih file rapat</h2><p class="s">Suara rapat diubah menjadi teks Bahasa Indonesia.</p>
 <div class="card"><div class="drop" id="drop">Ketuk untuk memilih file audio (atau tarik file ke sini)<br><small>mp3 · m4a · mp4 · wav · flac · ogg · mkv</small></div>
-<div class="row" style="margin-top:14px"><button class="btn r" id="rm">● Rekam Mikrofon</button><button class="btn g hide" id="rp">⏸ Jeda</button><button class="btn g" id="ro">🖥 Rekam Rapat Online (suara laptop + mic)</button><b id="tm" class="hide">00:00</b></div>
-<p class="s" style="margin:12px 0 0" id="src">Belum ada audio.</p></div>
+<div class="row" style="margin-top:14px;flex-wrap:wrap;gap:8px"><button class="btn r" id="rm">● Rekam Mikrofon</button><button class="btn g hide" id="rp">⏸ Jeda</button><button class="btn g" id="ro">🖥 Rekam Rapat Online (suara laptop + mic)</button><b id="tm" class="hide">00:00</b></div>
+<div class="row" style="margin-top:12px;align-items:center;justify-content:space-between"><p class="s" style="margin:0" id="src">Belum ada audio.</p><button class="btn g hide" id="da" style="padding:6px 14px;font-size:12.5px">⬇ Unduh Audio</button></div></div>
 <div class="card"><label>Mesin transkripsi</label><div class="seg" id="eng"><button data-v="local">💻 Lokal (offline, data tidak keluar)</button><button data-v="cloud">☁ Cloud (cepat, perlu internet &amp; API key)</button></div></div>
 <div class="row"><button class="btn" id="go" style="flex:1;padding:14px">▶ Transkripsi Sekarang</button><button class="btn g hide" id="cx">Batal</button></div>
 <div class="card hide" id="jb" style="margin-top:16px"><div class="bar"><i id="pb"></i></div><p id="jm" style="margin:10px 0 0"></p></div></section>
